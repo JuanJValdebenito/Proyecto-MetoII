@@ -1,10 +1,7 @@
-# Versionar solamente fuentes C, pruebas y configuracion de compilacion.
+# Versionar solamente el codigo, las pruebas, los scripts y el README.
 /*
 !/.gitignore
-!/Makefile
+!/README
 !/src/
 !/tests/
-!/src/*.c
-!/src/*.h
-!/tests/*.c
-!/tests/*.h
+!/scripts/

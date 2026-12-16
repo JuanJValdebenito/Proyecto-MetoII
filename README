@@ -1,0 +1,145 @@
+Rat in a Maze: todas las rutas
+==============================
+
+Proyecto de Metodología de la Investigación II (22636), Licenciatura en
+Ciencia de la Computación, Universidad de Santiago de Chile.
+Profesor: Rubén Carvajal Schiaffino.
+
+
+Autores
+-------
+Maximiliano Correa Valdes
+Juan Valdebenito Sanhueza
+
+
+Problema
+--------
+"Rat in a Maze" (GeeksforGeeks): dada una matriz binaria de N x N, donde 1
+es una celda libre y 0 una bloqueada, encontrar todas las rutas desde (0, 0)
+hasta (N - 1, N - 1) que avanzan en 4 direcciones (D, L, R, U) sin repetir
+celdas. Las rutas se entregan en orden lexicográfico creciente.
+
+El programa compara seis variantes del mismo algoritmo de vuelta atrás
+(-R2D, -R2C, -R1D, -ITP, -ITI y -PR), mide el laberinto más grande que cada
+una resuelve con 1 GiB de memoria y registra su tiempo de ejecución.
+
+
+Compilación
+-----------
+Requiere Linux x86_64 y gcc. Se compilan dos binarios, con y sin
+optimización:
+
+   gcc -std=gnu17 -Wall -Wextra -O2 -o ratmaze.exe ratmaze.c
+   gcc -std=gnu17 -Wall -Wextra -O0 -o ratmaze-O0.exe ratmaze.c
+
+-std=gnu17 hace falta para clock_gettime y CLOCK_MONOTONIC, el reloj de
+pared de -T. ratmaze.c incluye
+mazesolve.h, que incluye mazeoper.h, que incluye mazedef.h, así que basta
+compilar ratmaze.c.
+
+No se compila de forma nativa en Windows: allí unsigned long tiene 32 bits
+y los contadores de rutas y nodos se desbordan.
+
+
+Uso
+---
+   ./ratmaze.exe <archivo|-> <variante> <-P|-C|-T> [opciones]
+   ./ratmaze.exe -GEN <N> <p> <semilla> <kind> <variante> <-P|-C|-T> [opciones]
+   ./ratmaze.exe <archivo|-> -W [-MEM <bytes>]
+   ./ratmaze.exe -GEN <N> <p> <semilla> <kind> -W [-MEM <bytes>]
+   ./ratmaze.exe <archivo> -VAL [-MEM <bytes>] < rutas
+   ./ratmaze.exe -GEN <N> <p> <semilla> <kind> -VAL [-MEM <bytes>] < rutas
+
+Formato del laberinto: primero N (1 <= N <= 65533) y luego los N x N valores
+0/1 por filas, separados por espacios o saltos de línea (se aceptan finales
+\r\n). Con "-" el laberinto se lee de la entrada estándar.
+
+-GEN genera el laberinto en memoria; con la misma semilla se obtiene el
+mismo laberinto:
+   kind 0   grilla abierta (p y la semilla no se usan)
+   kind 1   percolación: cada celda es libre con probabilidad p, y el inicio
+            y el destino se fuerzan libres
+   kind 2   serpentina, N = 1 (mod 4): una sola ruta de (N-1)(N+3)/2 pasos
+   kind 3   laberinto perfecto (árbol binario), N impar: una sola ruta
+
+-W escribe el laberinto, leído o generado, en el formato de entrada.
+
+-VAL lee rutas de la entrada estándar, una por línea, comprueba que cada una
+es válida y que vienen en orden estrictamente creciente, e imprime
+"valid=<k> invalid=<j> order=OK|FAIL".
+
+Variantes. Todas exploran en el orden D, L, R, U, que entrega las rutas ya
+ordenadas sin guardarlas, y en un mismo laberinto visitan los mismos nodos:
+   -R2D   línea base con la estructura de la referencia de GfG: recursiva,
+          con matrices int ** de la grilla y de visitadas y verificación de
+          límites
+   -R2C   recursiva como -R2D, sobre las celdas unsigned char del laberinto
+          vistas por filas, y marcando las visitadas en la propia celda
+   -R1D   recursiva sobre la grilla 1D con un marco de muros: sin verificar
+          límites ni doble indirección
+   -ITP   iterativa, con una pila explícita de direcciones
+   -ITI   iterativa sin pila: la dirección de entrada queda en la propia
+          celda
+   -PR    poda exacta y luego -ITI: quita las celdas que no llegan al
+          destino y los callejones, que ninguna ruta usa
+Las recursivas usan la pila del sistema: en caminos muy largos, como la
+serpentina con N de unos cientos, la agotan (ver los códigos de salida).
+
+Salida: -P imprime una ruta por línea (sin rutas, ninguna línea; con N = 1
+libre, una línea vacía); -C, solo la cantidad; -T, una línea con 10 campos
+para los experimentos:
+   n variant paths nodes dead_ends pruned mem_peak minflt cpu_s wall_s
+nodes cuenta cada entrada a una celda, incluidas la de inicio y cada llegada
+al destino; dead_ends, las entradas a una celda distinta del destino sin
+vecina libre por la que seguir; pruned, las celdas que elimina la poda de
+-PR (0 en las demás); mem_peak, el pico de memoria contabilizado, en bytes.
+minflt (fallos de página menores), cpu_s y wall_s (segundos de CPU y de
+pared) cubren solo la búsqueda, sin la lectura del laberinto ni la reserva.
+
+Opciones: -MEM <bytes> fija el presupuesto interno de memoria (por defecto
+1073741824; con 0 se desactiva); -NOSOLVE lee o genera el laberinto y
+reserva lo mismo que una corrida completa, pero no busca: es la línea base
+para restar la generación y la reserva de las mediciones del proceso
+completo (-C imprime 0 y -T, los contadores en 0).
+
+Códigos de salida: 0 éxito; 1 argumentos, archivo o formato inválidos;
+2 falta de memoria (en stderr, "OUT_OF_MEMORY n=<N> bytes=<pedido>");
+3 -VAL encontró rutas inválidas o fuera de orden. Una variante recursiva que
+agota la pila del sistema termina por SIGSEGV (código 139 en el shell).
+
+Ejemplos:
+   ./ratmaze.exe test-01-gfg-4x4.txt -R2D -P
+   ./ratmaze.exe -GEN 6 1.0 1 0 -ITI -C
+   ./ratmaze.exe test-08-disconnected-8x8.txt -R1D -T
+   ./ratmaze.exe test-08-disconnected-8x8.txt -PR -T
+   ./ratmaze.exe -GEN 13 1.0 1 2 -W > serpentina.txt
+   ./ratmaze.exe test-01-gfg-4x4.txt -VAL < test-01-gfg-4x4.ans
+   ./ratmaze.exe -GEN 6 0.7 42 1 -ITP -P | ./ratmaze.exe -GEN 6 0.7 42 1 -VAL
+
+
+Scripts
+-------
+Los scripts se ejecutan siempre con bash, porque los archivos de la entrega
+quedan sin permiso de ejecución:
+
+   bash test-run.sh              pruebas funcionales
+   RUN_SLOW=1 bash test-run.sh   agrega las pruebas que tardan minutos: la
+                                 grilla abierta de N = 7 y el límite de
+                                 1 GiB, que necesita ~1 GiB de RAM libre
+
+Por defecto buscan los binarios y los datos en el directorio actual. Las
+variables BIN_DIR, DATA_DIR y OUT_DIR indican otras carpetas. test-run.sh
+prueba ratmaze.exe y ratmaze-O0.exe, deja sus temporales en /tmp y los
+borra al terminar; termina con código 0 solo si todas las pruebas pasan.
+
+
+Entorno
+-------
+Desarrollo: WSL2 con Ubuntu 24.04 y gcc 13.3, o el mismo equipo de medición.
+
+Medición de tiempo y memoria: un equipo con Linux nativo, nunca WSL, para
+que todas las mediciones sean comparables. Los contadores de hardware
+(instrucciones y fallos de caché) se leen con perf stat, lo que requiere
+root o kernel.perf_event_paranoid <= 2.
+
+"1 GiB" se interpreta como 2^30 = 1 073 741 824 bytes.
