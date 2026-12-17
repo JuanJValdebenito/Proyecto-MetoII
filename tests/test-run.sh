@@ -10,7 +10,12 @@
 # Uso: bash test-run.sh
 #    BIN_DIR    carpeta de ratmaze.exe y ratmaze-O0.exe (por defecto .)
 #    DATA_DIR   carpeta de los archivos test-* (por defecto .)
+#    RUN_SLOW   con 1, agrega las pruebas lentas (abajo)
+# Corre las mismas pruebas con cada binario y termina con codigo 0 solo si
+# todas pasan.
 #
+# Las pruebas se agrupan en cuatro fases, en el orden en que se desarrollo
+# el programa:
 # Fase 1: formato de archivo, -W (ida y vuelta), -GEN (familias 0 a 3 y
 # semillas), codigos de salida, -VAL y falta de memoria (-MEM).
 # Fase 2: -R2D con -P y -C (los .ans, OEIS A007764 y -VAL sobre su
@@ -196,7 +201,7 @@ fase1() {
    expect_code 0 $NUL "$T1" -W -MEM 0
    expect_code 0 $NUL "$T1" -W -MEM 1099511627776
 
-   # -VAL acepta las rutas de tests/, tambien con finales \r\n
+   # -VAL acepta las rutas de los test-*.ans, tambien con finales \r\n
    for f in "$DATA_DIR"/test-*.ans; do
       if grep -qx '[0-9][0-9]*' "$f"; then
          continue
@@ -266,7 +271,7 @@ fase2() {
    local f t k n v want T1
    T1="$DATA_DIR/test-01-gfg-4x4.txt"
 
-   # Los .ans de tests/: rutas en -P o cantidad en -C; -VAL acepta -P
+   # Los test-*.ans: rutas en -P o cantidad en -C; -VAL acepta -P
    for f in "$DATA_DIR"/test-*.ans; do
       t="${f%.ans}.txt"
       if grep -qx '[0-9][0-9]*' "$f"; then
@@ -410,7 +415,7 @@ fase3() {
    T1="$DATA_DIR/test-01-gfg-4x4.txt"
    NEW="-R2C -R1D -ITP -ITI"
 
-   # Los .ans de tests/ con las cuatro variantes nuevas
+   # Los test-*.ans con las cuatro variantes de la Fase 3
    for f in "$DATA_DIR"/test-*.ans; do
       t="${f%.ans}.txt"
       for v in $NEW; do
@@ -423,7 +428,7 @@ fase3() {
    done
 
    # -T: formato y contadores del oraculo independiente en Python (rutas,
-   # nodos visitados y callejones, Fase 2), iguales en las cinco
+   # nodos visitados y callejones), iguales en las cinco
    # variantes, y el pico exacto de cada una
    for t in "test-01-gfg-4x4 2 14 2" "test-02-gfg-nopath-2x2 0 1 1" "test-03a-single-open-1x1 1 1 0" \
             "test-03b-single-wall-1x1 0 0 0" "test-04-open-5x5 8512 90111 17716" "test-05-snake-13x13 1 97 0" \
@@ -543,7 +548,7 @@ fase4() {
    local f t k n v want nodes dead pr total badp badt T1
    T1="$DATA_DIR/test-01-gfg-4x4.txt"
 
-   # Los .ans de tests/ con -PR
+   # Los test-*.ans con -PR
    for f in "$DATA_DIR"/test-*.ans; do
       t="${f%.ans}.txt"
       if grep -qx '[0-9][0-9]*' "$f"; then

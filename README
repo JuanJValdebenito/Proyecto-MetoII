@@ -24,6 +24,37 @@ El programa compara seis variantes del mismo algoritmo de vuelta atrás
 una resuelve con 1 GiB de memoria y registra su tiempo de ejecución.
 
 
+Contenido
+---------
+   README         este archivo
+   ratmaze.c      programa principal: línea de comandos, validador de rutas
+                  (-VAL) y una corrida de la variante pedida
+   mazedef.h      constantes y estructuras de datos
+   mazeoper.h     presupuesto de memoria, creación y liberación de las
+                  estructuras, lectura y escritura del laberinto, generador
+                  (-GEN) y validación de una ruta
+   mazesolve.h    las seis variantes de la búsqueda
+   test-run.sh    pruebas funcionales (ver Scripts)
+   test-*.txt     laberintos de prueba, cada uno con su respuesta esperada
+   test-*.ans     en el .ans del mismo nombre, obtenida sin usar el
+                  programa: las rutas, una por línea, o su cantidad
+   exp-*.sh       experimentos del artículo (ver Experimentos)
+   exp-plot.py    figuras y resumen estadístico de los experimentos
+
+Los laberintos de prueba:
+   test-01-gfg-4x4             ejemplo 1 de GeeksforGeeks: 2 rutas
+   test-02-gfg-nopath-2x2      ejemplo 2 de GeeksforGeeks: sin rutas
+   test-03a-single-open-1x1    N = 1 libre: una ruta vacía
+   test-03b-single-wall-1x1    N = 1 bloqueada: sin rutas
+   test-04-open-5x5            grilla abierta: 8512 rutas (OEIS A007764)
+   test-05-snake-13x13         serpentina: una sola ruta, de 96 pasos
+   test-06-deadends-8x8        ciclo con callejones: 2 rutas; -PR poda 12
+                               celdas
+   test-07-perfect-15x15       laberinto perfecto: una sola ruta
+   test-08-disconnected-8x8    el inicio no llega al destino: sin rutas;
+                               -ITI visita 153 745 nodos y -PR, ninguno
+
+
 Compilación
 -----------
 Requiere Linux x86_64 y gcc. Se compilan dos binarios, con y sin
@@ -33,9 +64,8 @@ optimización:
    gcc -std=gnu17 -Wall -Wextra -O0 -o ratmaze-O0.exe ratmaze.c
 
 -std=gnu17 hace falta para clock_gettime y CLOCK_MONOTONIC, el reloj de
-pared de -T. ratmaze.c incluye
-mazesolve.h, que incluye mazeoper.h, que incluye mazedef.h, así que basta
-compilar ratmaze.c.
+pared de -T. ratmaze.c incluye mazesolve.h, que incluye mazeoper.h, que
+incluye mazedef.h, así que basta compilar ratmaze.c.
 
 No se compila de forma nativa en Windows: allí unsigned long tiene 32 bits
 y los contadores de rutas y nodos se desbordan.
@@ -127,19 +157,76 @@ quedan sin permiso de ejecución:
                                  grilla abierta de N = 7 y el límite de
                                  1 GiB, que necesita ~1 GiB de RAM libre
 
-Por defecto buscan los binarios y los datos en el directorio actual. Las
-variables BIN_DIR, DATA_DIR y OUT_DIR indican otras carpetas. test-run.sh
-prueba ratmaze.exe y ratmaze-O0.exe, deja sus temporales en /tmp y los
-borra al terminar; termina con código 0 solo si todas las pruebas pasan.
+test-run.sh prueba ratmaze.exe y ratmaze-O0.exe, así que antes hay que
+compilar los dos (ver Compilación). Por defecto busca los binarios y los
+laberintos de prueba en el directorio actual; las variables BIN_DIR y
+DATA_DIR indican otras carpetas. Deja sus temporales en /tmp y los borra al
+terminar, y termina con código 0 solo si todas las pruebas pasan. En el
+equipo de desarrollo tarda menos de un minuto, y con RUN_SLOW=1, unos
+23 minutos.
+
+
+Experimentos
+------------
+Los experimentos del artículo se corren en el equipo de medición (ver
+Entorno), después de compilar los dos binarios:
+
+   bash exp-all.sh       todos, uno tras otro (unas 4 a 5 horas)
+   python3 exp-plot.py   figuras y resumen estadístico
+
+Cada exp-*.sh mide una parte y escribe sus datos crudos en un res-*.txt,
+una línea por corrida. Se puede correr solo, y reescribe solo su archivo:
+   exp-env.sh     el equipo y su configuración (res-env.txt)
+   exp-mem.sh     memoria pico frente a N, y techo de memoria N_mem con
+                  ulimit -v de 1 GiB (res-mem.txt y res-nmem.txt; 40 min)
+   exp-stack.sh   N con que las variantes recursivas agotan la pila en la
+                  serpentina (res-stack.txt; 2 min)
+   exp-prune.sh   -PR frente a -ITI en laberintos aleatorios y en el
+                  perfecto (res-prune.txt; 30 min)
+   exp-step.sh    costo por nodo con -O0 y -O2, en la grilla abierta y en
+                  el perfecto, con contadores de hardware (res-step.txt;
+                  1,5 horas)
+   exp-time.sh    techo de tiempo N_time en laberintos aleatorios
+                  (res-time.txt; 2 horas)
+exp-lib.sh reúne las funciones comunes, y el encabezado de cada script
+explica qué mide y con qué parámetros. Cada corrida es un proceso aparte,
+fijo a un núcleo con taskset y bajo timeout. exp-plot.py lee los res-*.txt,
+dibuja fig-mem.pdf, fig-step.pdf y fig-prune.pdf e imprime la tabla 1, el
+costo por nodo con pruebas de Wilcoxon pareadas y el resumen de la poda.
+
+Variables: BIN_DIR (los binarios) y OUT_DIR (donde se escriben los
+res-*.txt; en exp-plot.py, las figuras) valen por defecto el directorio
+actual, y DATA_DIR (los res-*.txt que lee exp-plot.py), también; CPU es el
+núcleo de medición (por defecto 2; en un procesador híbrido, uno de
+rendimiento) y PERF=0 mide sin contadores de hardware, que por defecto se
+usan si perf stat los cuenta. Con QUICK=1 los
+scripts usan parámetros mínimos y terminan en unos minutos: sirve para
+probarlos en otra carpeta (por ejemplo, OUT_DIR=/tmp/prueba), y sus
+res-*.txt quedan marcados como prueba.
+
+Requisitos, además de gcc: GNU time (/usr/bin/time, paquete time),
+taskset y prlimit (util-linux), perf (linux-tools) y python3 con
+matplotlib (python3-matplotlib). Las corridas que terminan por SIGSEGV no
+dejan volcados de memoria: los scripts fijan RLIMIT_CORE en 1 byte.
 
 
 Entorno
 -------
-Desarrollo: WSL2 con Ubuntu 24.04 y gcc 13.3, o el mismo equipo de medición.
+Desarrollo: WSL2 con Ubuntu 24.04 y gcc 13.3, o el mismo equipo de
+medición.
 
 Medición de tiempo y memoria: un equipo con Linux nativo, nunca WSL, para
-que todas las mediciones sean comparables. Los contadores de hardware
-(instrucciones y fallos de caché) se leen con perf stat, lo que requiere
-root o kernel.perf_event_paranoid <= 2.
+que todas las mediciones sean comparables. Antes de correr exp-all.sh, y
+como root, se fija el gobernador performance, se desactiva el turbo y se
+habilitan los contadores de hardware para perf stat:
+
+   cpupower frequency-set -g performance
+   echo 1 > /sys/devices/system/cpu/intel_pstate/no_turbo   (Intel)
+   echo 0 > /sys/devices/system/cpu/cpufreq/boost           (AMD)
+   sysctl kernel.perf_event_paranoid=2
+
+Además, sin otros programas abiertos y, si es un portátil, conectado a la
+corriente. exp-env.sh registra todo esto en res-env.txt, con un aviso por
+cada condición que no se cumple.
 
 "1 GiB" se interpreta como 2^30 = 1 073 741 824 bytes.
