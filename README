@@ -199,10 +199,10 @@ res-*.txt; en exp-plot.py, las figuras) valen por defecto el directorio
 actual, y DATA_DIR (los res-*.txt que lee exp-plot.py), también; CPU es el
 núcleo de medición (por defecto 2; en un procesador híbrido, uno de
 rendimiento) y PERF=0 mide sin contadores de hardware, que por defecto se
-usan si perf stat los cuenta. Con QUICK=1 los
-scripts usan parámetros mínimos y terminan en unos minutos: sirve para
-probarlos en otra carpeta (por ejemplo, OUT_DIR=/tmp/prueba), y sus
-res-*.txt quedan marcados como prueba.
+usan si perf stat los cuenta. Con QUICK=1 los scripts usan parámetros
+mínimos y terminan en unos minutos: sirve para probarlos en otra carpeta
+(por ejemplo, OUT_DIR=/tmp/prueba), y sus res-*.txt quedan marcados como
+prueba.
 
 Requisitos, además de gcc: GNU time (/usr/bin/time, paquete time),
 taskset y prlimit (util-linux), perf (linux-tools) y python3 con
